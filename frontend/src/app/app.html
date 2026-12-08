@@ -1,0 +1,290 @@
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Nota Fiscal Replicas - início">
+      <span class="brand-mark" aria-hidden="true">NF</span>
+      <span>Nota Fiscal <strong>Replicas</strong></span>
+    </a>
+    <span class="environment">NFS-e Nacional</span>
+  </header>
+
+  <section class="intro">
+    <p class="eyebrow">EMISSÃO DE SERVIÇOS</p>
+    <h1>Emitir NFS-e</h1>
+    <p class="subtitle">
+      Valide, assine e envie uma DPS para a Sefin Nacional usando seu certificado A1.
+    </p>
+  </section>
+
+  <section class="status-card" aria-live="polite">
+    <div class="status-icon" [class.ready]="readiness()?.ready" aria-hidden="true">
+      {{ readiness()?.ready ? '✓' : '!' }}
+    </div>
+    <div class="status-copy">
+      @if (checkingStatus()) {
+        <strong>Verificando integração</strong>
+        <span>Consultando a configuração do serviço local.</span>
+      } @else if (readiness()?.ready) {
+        <strong>Integração configurada</strong>
+        <span>Certificado e schema DPS disponíveis para emissão.</span>
+      } @else if (readiness()) {
+        <strong>Configuração pendente</strong>
+        <span>Complete os itens abaixo para habilitar o envio.</span>
+      } @else {
+        <strong>API indisponível</strong>
+        <span>Inicie o backend Spring Boot e tente novamente.</span>
+      }
+    </div>
+    <button class="text-button" type="button" (click)="carregarStatus()">
+      Atualizar
+    </button>
+  </section>
+
+  @if (readiness() && !readiness()?.ready) {
+    <section class="requirements" aria-label="Configuração pendente">
+      <h2>Para habilitar a emissão</h2>
+      <ul>
+        @for (requirement of readiness()?.requirements; track requirement) {
+          <li>{{ requirement }}</li>
+        }
+      </ul>
+      <p>Configure os caminhos e segredos no ambiente do backend. Não envie certificados pelo navegador.</p>
+    </section>
+  }
+
+  <section class="templates-card">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">SEUS MODELOS</p>
+        <h2>Notas replicáveis</h2>
+      </div>
+      <span class="template-count">{{ templates().length }}</span>
+    </div>
+    @if (templates().length) {
+      <div class="template-list">
+        @for (template of templates(); track template.id) {
+          <div class="template-row">
+            <button class="template-use" type="button" (click)="usarModelo(template)">
+              <span class="template-name">{{ template.name }}</span>
+              <span class="template-action">Carregar DPS</span>
+            </button>
+            <button
+              class="delete-button"
+              type="button"
+              [attr.aria-label]="'Excluir modelo ' + template.name"
+              (click)="excluirModelo(template)"
+            >
+              Excluir
+            </button>
+          </div>
+        }
+      </div>
+      <p class="template-note">Carregar um modelo copia seus dados para o formulário. Revise número e competência antes de cada emissão.</p>
+    } @else {
+      <p class="empty-templates">Ainda não há modelos salvos. Preencha uma DPS e salve-a para reutilizar depois.</p>
+    }
+  </section>
+
+  <section class="form-card">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">DOCUMENTO FISCAL</p>
+        <h2>Dados da DPS</h2>
+      </div>
+      <span class="step-badge">01</span>
+    </div>
+
+    <p class="field-help">Preencha os dados da prestação. O backend monta a DPS, gera seu identificador e valida o XML no schema oficial antes de assinar e enviar.</p>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="serie-dps">Série da DPS</label>
+        <input id="serie-dps" type="text" inputmode="numeric" maxlength="5" [formControl]="form.controls.serieDps" placeholder="1" />
+        @if (form.controls.serieDps.touched && form.controls.serieDps.invalid) {
+          <small class="field-error">Informe de 1 a 5 dígitos.</small>
+        }
+      </div>
+      <div class="form-field">
+        <label for="numero-dps">Número da DPS</label>
+        <input id="numero-dps" type="text" inputmode="numeric" maxlength="15" [formControl]="form.controls.numeroDps" placeholder="1" />
+        @if (form.controls.numeroDps.touched && form.controls.numeroDps.invalid) {
+          <small class="field-error">Informe um número de até 15 dígitos.</small>
+        }
+      </div>
+      <div class="form-field">
+        <label for="competencia">Competência do serviço</label>
+        <input id="competencia" type="date" [class.invalid]="form.controls.dataCompetencia.touched && form.controls.dataCompetencia.invalid" [formControl]="form.controls.dataCompetencia" />
+        @if (form.controls.dataCompetencia.touched && form.controls.dataCompetencia.invalid) {
+          <small class="field-error">Informe a competência do serviço.</small>
+        }
+      </div>
+      <div class="form-field">
+        <label for="municipio">Município de emissão (código IBGE)</label>
+        <input id="municipio" type="text" inputmode="numeric" maxlength="7" [formControl]="form.controls.codigoMunicipioIbge" placeholder="7 dígitos" />
+        @if (form.controls.codigoMunicipioIbge.touched && form.controls.codigoMunicipioIbge.invalid) {
+          <small class="field-error">Informe os 7 dígitos do município.</small>
+        }
+      </div>
+      <div class="form-field">
+        <label for="cnpj-prestador">CNPJ do prestador</label>
+        <input id="cnpj-prestador" type="text" inputmode="numeric" maxlength="14" [formControl]="form.controls.cnpjPrestador" placeholder="14 dígitos, sem pontuação" />
+        @if (form.controls.cnpjPrestador.touched && form.controls.cnpjPrestador.invalid) {
+          <small class="field-error">Informe os 14 dígitos do CNPJ.</small>
+        }
+      </div>
+      <div class="form-field">
+        <label for="documento-tomador">CPF ou CNPJ do tomador</label>
+        <input id="documento-tomador" type="text" inputmode="numeric" maxlength="14" [formControl]="form.controls.documentoTomador" placeholder="11 ou 14 dígitos, sem pontuação" />
+        @if (form.controls.documentoTomador.touched && form.controls.documentoTomador.invalid) {
+          <small class="field-error">Informe CPF (11) ou CNPJ (14 dígitos).</small>
+        }
+      </div>
+      <div class="form-field full-width">
+        <label for="nome-tomador">Nome ou razão social do tomador</label>
+        <input id="nome-tomador" type="text" maxlength="150" [class.invalid]="form.controls.nomeTomador.touched && form.controls.nomeTomador.invalid" [formControl]="form.controls.nomeTomador" placeholder="Nome completo ou razão social" />
+        @if (form.controls.nomeTomador.touched && form.controls.nomeTomador.invalid) {
+          <small class="field-error">Informe o nome ou razão social (até 150 caracteres).</small>
+        }
+      </div>
+      <div class="form-field">
+        <label for="codigo-tributacao">Código de tributação nacional</label>
+        <input id="codigo-tributacao" type="text" inputmode="numeric" maxlength="6" [formControl]="form.controls.codigoTributacaoNacional" placeholder="6 dígitos" />
+        @if (form.controls.codigoTributacaoNacional.touched && form.controls.codigoTributacaoNacional.invalid) {
+          <small class="field-error">Informe os 6 dígitos do código.</small>
+        }
+      </div>
+      <div class="form-field">
+        <label for="valor-servico">Valor do serviço (R$)</label>
+        <input id="valor-servico" type="text" inputmode="decimal" [formControl]="form.controls.valorServico" placeholder="0,00" />
+        @if (form.controls.valorServico.touched && form.controls.valorServico.invalid) {
+          <small class="field-error">Informe um valor positivo com até 2 casas decimais.</small>
+        }
+      </div>
+      <div class="form-field full-width">
+        <label for="descricao-servico">Descrição do serviço</label>
+        <textarea id="descricao-servico" rows="3" maxlength="2000" [class.invalid]="form.controls.descricaoServico.touched && form.controls.descricaoServico.invalid" [formControl]="form.controls.descricaoServico" placeholder="Descreva o serviço prestado"></textarea>
+        @if (form.controls.descricaoServico.touched && form.controls.descricaoServico.invalid) {
+          <small class="field-error">Informe a descrição do serviço (até 2.000 caracteres).</small>
+        }
+      </div>
+    </div>
+
+    <details class="tax-details">
+      <summary>Tributação e regime fiscal</summary>
+      <p class="field-help">Confirme estas opções com a contabilidade antes de emitir. Os valores iniciais são apenas sugestões.</p>
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="simples">Opção pelo Simples Nacional</label>
+          <select id="simples" [formControl]="form.controls.opcaoSimplesNacional">
+            <option value="1">Não optante</option>
+            <option value="2">MEI</option>
+            <option value="3">ME/EPP</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="regime-apuracao">Apuração do Simples Nacional</label>
+          <select id="regime-apuracao" [formControl]="form.controls.regimeApuracaoSimples">
+            <option value="1">Tributos federais e ISSQN no Simples Nacional</option>
+            <option value="2">Tributos federais no Simples Nacional e ISSQN fora</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="regime-especial">Regime especial de tributação</label>
+          <select id="regime-especial" [formControl]="form.controls.regimeEspecialTributacao">
+            <option value="0">Nenhum</option>
+            <option value="1">Ato cooperado</option>
+            <option value="2">Estimativa</option>
+            <option value="3">Microempresa municipal</option>
+            <option value="4">Notário ou registrador</option>
+            <option value="5">Sociedade de profissionais</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="situacao-issqn">Situação do ISSQN</label>
+          <select id="situacao-issqn" [formControl]="form.controls.situacaoIssqn">
+            <option value="1">Tributável</option>
+            <option value="2">Imunidade</option>
+            <option value="3">Exportação de serviço</option>
+            <option value="4">Não incidência</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="retencao-issqn">Retenção do ISSQN</label>
+          <select id="retencao-issqn" [formControl]="form.controls.retencaoIssqn">
+            <option value="1">Não retido</option>
+            <option value="2">Retido pelo tomador</option>
+            <option value="3">Retido pelo intermediário</option>
+          </select>
+        </div>
+      </div>
+    </details>
+
+    <div class="save-template">
+      <div class="save-template-fields">
+        <label for="template-name">Nome do modelo</label>
+        <input
+          id="template-name"
+          type="text"
+          [formControl]="templateName"
+          [class.invalid]="templateName.touched && templateName.invalid"
+          placeholder="Ex.: Serviço mensal - Cliente ABC"
+          maxlength="100"
+        />
+      </div>
+      <button
+        class="secondary-button"
+        type="button"
+        [disabled]="templateName.invalid || form.invalid || savingTemplate()"
+        (click)="salvarModelo()"
+      >
+        {{ savingTemplate() ? 'Salvando...' : 'Salvar como modelo' }}
+      </button>
+    </div>
+    @if (templateName.touched && templateName.hasError('required')) {
+      <p class="field-error">Informe um nome para salvar o modelo.</p>
+    }
+
+    @if (errorMessage()) {
+      <div class="feedback error" role="alert">{{ errorMessage() }}</div>
+    }
+
+    <div class="actions">
+      <span class="secure-note"><span aria-hidden="true">▣</span> Assinatura e certificado processados no servidor</span>
+      <button
+        class="primary-button"
+        type="button"
+        [disabled]="!readiness()?.ready || submitting() || checkingStatus()"
+        (click)="emitir()"
+      >
+        @if (submitting()) {
+          Enviando...
+        } @else {
+          Validar e emitir
+          <span aria-hidden="true">→</span>
+        }
+      </button>
+    </div>
+  </section>
+
+  @if (result(); as emission) {
+    <section class="result-card" aria-live="polite">
+      <p class="eyebrow">EMISSÃO AUTORIZADA</p>
+      <h2>NFS-e processada</h2>
+      @if (emission.chaveAcesso) {
+        <p><strong>Chave de acesso</strong><code>{{ emission.chaveAcesso }}</code></p>
+      }
+      @if (emission.idDps) {
+        <p><strong>ID da DPS</strong><code>{{ emission.idDps }}</code></p>
+      }
+      @if (emission.dataHoraProcessamento) {
+        <p><strong>Processada em</strong>{{ emission.dataHoraProcessamento }}</p>
+      }
+      <label for="xml-authorized">XML autorizado</label>
+      <textarea id="xml-authorized" [value]="emission.xmlAutorizado" readonly rows="12"></textarea>
+    </section>
+  }
+
+  <footer>
+    <span>Integração com ambiente de Produção Restrita por padrão.</span>
+    <span>Nota Fiscal Replicas</span>
+  </footer>
+</main>
